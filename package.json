@@ -1,0 +1,50 @@
+{
+  "name": "model-license-checker",
+  "version": "0.1.0",
+  "description": "Read local model cards and report what an open-weight model licence allows: commercial use, attribution, user limits, regional limits and use restrictions, with the exact clause quoted.",
+  "keywords": [
+    "license",
+    "licence",
+    "model-card",
+    "hugging-face",
+    "llama",
+    "gemma",
+    "qwen",
+    "mistral",
+    "deepseek",
+    "openrail",
+    "open-weights",
+    "compliance",
+    "gguf",
+    "cli"
+  ],
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "malik7mb7",
+  "homepage": "https://github.com/malik7mb7/model-license-checker#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/malik7mb7/model-license-checker.git"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "types": "./src/index.d.ts",
+  "bin": {
+    "model-license-checker": "src/cli.js"
+  },
+  "files": [
+    "src/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "readme:check": "node scripts/readme-check.mjs README.md"
+  }
+}
