@@ -50,9 +50,26 @@ function asList(v) {
   return Array.isArray(v) ? v : [v];
 }
 
+const UNREADABLE = "a licence field that could not be read";
+const readable = (v) => (typeof v === "string" && v.trim() !== "") || (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.trim() !== ""));
+
+/**
+ * Fail closed: a licence key the reader could not turn into text (an empty value, a map, a
+ * list of maps, true/false, another case or spelling such as "License" or "licence") gives a
+ * claim with no licence, so the result is unknown instead of falling back to other files.
+ */
+function unreadableClaims(file, data, out) {
+  for (const [key, value] of Object.entries(data)) {
+    if (!/^licen[cs]e/i.test(key)) continue;
+    if (key === "license_link") continue;
+    if (!/^license(_name)?$/.test(key) || !readable(value)) out.push(claim(file, key, UNREADABLE, null));
+  }
+}
+
 /** Claims made by card-like metadata (README front matter or Hub API cardData). */
 function cardClaims(file, data, out) {
   if (!data) return;
+  unreadableClaims(file, data, out);
   const names = asList(data.license_name);
   for (const raw of asList(data.license)) {
     if (typeof raw !== "string") continue;
@@ -76,6 +93,7 @@ export function collectClaims(sources) {
     if (s.error) continue;
     if (s.type === "card") {
       cardClaims(s.file, s.data, out);
+      if ((s.unreadable ?? []).length) out.push(claim(s.file, "license", UNREADABLE, null));
       // A repeated licence key: YAML readers keep one value, so count every value given.
       for (const d of s.duplicates ?? []) if (/^license(_name|_link)?$/.test(d.key)) cardClaims(s.file, { [d.key]: d.value, ...(d.key === "license" ? { license_name: s.data?.license_name } : {}) }, out);
     }

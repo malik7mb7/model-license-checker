@@ -123,5 +123,7 @@ export function resultLine(reports) {
   if (code === 1) return "Result: the licence blocks the situation you described (exit 1).";
   if (code === 3) return "Result: unknown or conflicting licence information. Unknown is not OK: check by hand (exit 3).";
   if (!reports.some((r) => r.verdicts.length)) return "Result: licence identified (exit 0). Add --use, --users or --region to check your own situation.";
+  const open = reports.reduce((n, r) => n + r.verdicts.filter((v) => v.result === "condition").length, 0);
+  if (open) return `Result: licence identified; ${open} condition${open === 1 ? "" : "s"} above need${open === 1 ? "s" : ""} your own check (exit 0).`;
   return "Result: licence identified; nothing found that blocks the situation you described (exit 0).";
 }

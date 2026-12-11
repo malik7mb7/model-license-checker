@@ -199,8 +199,8 @@ function readOne(kind, file, root) {
   try {
     if (kind === "card") {
       const { text } = readHead(file, root, LIMITS.card);
-      const { data, duplicates } = splitFrontMatter(text);
-      return { type: "card", file: name, data, ...(duplicates.length ? { duplicates } : {}) };
+      const { data, duplicates, unreadable } = splitFrontMatter(text);
+      return { type: "card", file: name, data, ...(duplicates.length ? { duplicates } : {}), ...(unreadable.length ? { unreadable } : {}) };
     }
     if (kind === "licence" || kind === "policy" || kind === "notice") {
       const { text } = readHead(file, root, LIMITS.licence);
@@ -211,7 +211,7 @@ function readOne(kind, file, root) {
       if (truncated) throw new SourceError(`${name} is too large to read.`);
       let data;
       try {
-        data = JSON.parse(text.replace(/^﻿/, ""));
+        data = JSON.parse(text.replace(/^\uFEFF/, ""));
       } catch {
         throw new SourceError(`${name} is not valid JSON.`);
       }

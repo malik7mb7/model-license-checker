@@ -6,7 +6,10 @@
 
 const MAX_FRONT_MATTER = 256 * 1024;
 // [\s\S] instead of "." so U+2028 and U+2029 inside a value do not hide the key.
-const KEY = /^([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*:(?:\s+([\s\S]*)|\s*)$/;
+// A key may be quoted ("license": x, 'license': x), as YAML allows.
+const KEY = /^(?:"([^"\\]+)"|'([^']+)'|([A-Za-z0-9_][A-Za-z0-9_.-]*))\s*:(?:\s+([\s\S]*)|\s*)$/;
+// A top-level line that looks like a licence key, in any spelling or case.
+const LICENCE_LINE = /^["']?licen[cs]e/i;
 
 /** "key: value" inside a nested map, split by hand (no backtracking): [key, value|undefined] or null. */
 function nestedKey(line) {
@@ -27,23 +30,25 @@ function trimNewlines(s) {
 }
 
 /**
- * Return { data, body, duplicates } or { data: null, body, duplicates: [] } when there is no
- * front matter. `duplicates` lists top-level keys given more than once, with the earlier
- * values that YAML readers would drop.
+ * Return { data, body, duplicates, unreadable } or { data: null, body, duplicates: [], unreadable: [] }
+ * when there is no front matter. `duplicates` lists top-level keys given more than once, with
+ * the earlier values that YAML readers would drop. `unreadable` counts top-level lines that look
+ * like a licence key but could not be read as "key: value".
  */
 export function splitFrontMatter(text) {
-  const s = String(text ?? "").replace(/^﻿/, "");
+  const s = String(text ?? "").replace(/^\uFEFF/, "");
   const first = /^---[ \t]*\r?\n/.exec(s);
-  if (!first) return { data: null, body: s, duplicates: [] };
+  if (!first) return { data: null, body: s, duplicates: [], unreadable: [] };
   const rest = s.slice(first[0].length);
   const end = /^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/m.exec(rest);
-  if (!end || end.index > MAX_FRONT_MATTER) return { data: null, body: s, duplicates: [] };
+  if (!end || end.index > MAX_FRONT_MATTER) return { data: null, body: s, duplicates: [], unreadable: [] };
   const duplicates = [];
-  return { data: parseYamlSubset(rest.slice(0, end.index), duplicates), body: rest.slice(end.index + end[0].length), duplicates };
+  const unreadable = [];
+  return { data: parseYamlSubset(rest.slice(0, end.index), duplicates, unreadable), body: rest.slice(end.index + end[0].length), duplicates, unreadable };
 }
 
 /** Parse the YAML subset described above into a plain object (null prototype). */
-export function parseYamlSubset(yaml, duplicates = []) {
+export function parseYamlSubset(yaml, duplicates = [], unreadable = []) {
   const lines = String(yaml).split(/\r?\n/);
   const out = Object.create(null);
   let i = 0;
@@ -55,11 +60,12 @@ export function parseYamlSubset(yaml, duplicates = []) {
     }
     const m = KEY.exec(line);
     if (!m) {
+      if (LICENCE_LINE.test(line)) unreadable.push(i + 1);
       i++;
       continue;
     }
-    const key = m[1];
-    const value = (m[2] ?? "").trim();
+    const key = m[1] ?? m[2] ?? m[3];
+    const value = (m[4] ?? "").trim();
     i++;
     // Collect the indented (or "- " at column 0) lines that belong to this key.
     const block = [];
@@ -98,6 +104,8 @@ function nested(block) {
     }
     return list;
   }
+  // An indented value on the next lines ("license:" / "  mit") is one folded plain scalar.
+  if (!nestedKey(items[0].trim())) return scalar(items.map((l) => l.trim()).join(" "));
   const map = Object.create(null);
   for (const l of items) {
     if (/^\s*/.exec(l)[0].length !== indent) continue;

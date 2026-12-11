@@ -93,14 +93,14 @@ Every answer comes with the exact clause, its section number and a link to the o
 - [Node.js](https://nodejs.org/) 22 or newer. There are no other dependencies.
 - Git, to clone the repository.
 
-The test suite has been run on Windows. The code is written for Windows, macOS and Linux.
+Version 0.1.0. The code is written for Windows, macOS and Linux. The tests pass in CI on Ubuntu, Windows and macOS with Node.js 22 and 24.
 
 ## Quick start
 
 The package is not published to npm yet. Run it from a clone:
 
 ```bash
-git clone https://github.com/malik7mb7/model-license-checker.git
+git clone --branch v0.1.0 https://github.com/malik7mb7/model-license-checker.git
 cd model-license-checker
 node src/cli.js check tests/fixtures/apache-7b
 ```
@@ -265,12 +265,12 @@ For your situation (commercial use, region DE):
           text-only model.
 
 Licence quotes checked against the official texts on 2026-12-11. Licences change: follow the links.
-Result: licence identified; nothing found that blocks the situation you described (exit 0).
+Result: licence identified; 2 conditions above need your own check (exit 0).
 ```
 
 If the files do not show whether the model is multimodal, the line is `UNKNOWN` and the exit code is 3.
 
-`CHECK` lines do not change the exit code. They are conditions that you must meet yourself.
+`CHECK` lines do not change the exit code. They are conditions that you must meet yourself, and the last line counts them.
 
 ### When the answer is unknown
 
@@ -376,7 +376,7 @@ For a licence that is recognised by name only, every answer is `unknown` and the
 | 2 | Usage error. For example an unknown option, a bad `--use` value, or only paths that do not exist. |
 | 3 | The licence is unknown, the sources disagree, a file could not be read, a missing path was given, or a known base model uses another licence. Unknown is not OK: check by hand. |
 
-When you check several models, 1 wins over 3, and 3 wins over 0. A run that has one blocked model and one unknown model exits with 1, so read every report.
+1 wins over 3, and 3 wins over 0. For one model, a licence that is not identified gives 3; once it is identified, a `BLOCKED` line gives 1 even when another line is `UNKNOWN`. When you check several models, the same order applies to the whole run: a run that has one blocked model and one unknown model exits with 1, so read every report.
 
 ## Supported licences
 
@@ -438,7 +438,7 @@ In a model folder, the tool opens only files with these names. Subfolders are no
 
 | File | What is used | Size limit |
 |---|---|---|
-| `README.md` (model card) | The YAML front matter: `license`, `license_name`, `license_link`, `base_model`, `pipeline_tag`, `gated` and `extra_gated_*`. A key given twice is noted, and every `license`, `license_name` and `license_link` value counts (two different licences give a conflict). | 1 MB |
+| `README.md` (model card) | The YAML front matter: `license`, `license_name`, `license_link`, `base_model`, `pipeline_tag`, `gated` and `extra_gated_*`. A key given twice is noted, and every `license`, `license_name` and `license_link` value counts (two different licences give a conflict). Quoted keys, values on the next line, block values and lists are read. A licence key that cannot be read as text, such as an empty value, a map, `License` or `licence`, makes the result `unknown`. | 1 MB |
 | `LICENSE`, `LICENCE`, `LICENSE-MODEL`, `MODEL_LICENSE` and their `.txt` and `.md` forms | The licence title and text. See [How LICENSE text is matched](#how-license-text-is-matched). | 512 KB |
 | `USE_POLICY.md`, `ACCEPTABLE_USE_POLICY.md`, `PROHIBITED_USE_POLICY.md`, `NOTICE` | Policy and notice text | 512 KB |
 | `config.json` | Signs of a multimodal model, such as `vision_config` | 1 MB |
@@ -456,7 +456,7 @@ Some rules always apply:
 
 ### How LICENSE text is matched
 
-A `LICENSE` file counts as a known licence only if it has the licence title and every clause the tool quotes, word for word. Markdown marks, quote styles and spacing are ignored. The file must not add non-commercial wording. For MIT, nothing may be added beyond the standard MIT text and copyright lines.
+A `LICENSE` file counts as a known licence only if it has the licence title and every clause the tool quotes, word for word. Markdown marks, quote styles and spacing are ignored. The file must not add non-commercial or similar wording, such as "research purposes only", "used only by", "for-profit", "academic use only" or "requires a paid licence". For Apache 2.0, nothing may follow the appendix at the end of the official text. For MIT, nothing may be added beyond the standard MIT text and copyright lines. Added terms in other words can still pass: read a LICENSE file that is longer than the official text.
 
 - A title with missing or changed clauses gives `unknown`.
 - A title with extra non-commercial words, such as a Commons Clause or "MIT License (Non-Commercial)", gives `unknown`.

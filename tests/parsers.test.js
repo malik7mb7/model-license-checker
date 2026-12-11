@@ -9,7 +9,7 @@ import { modelfileLicence } from "../src/sources.js";
 import { cleanText, cleanUrl } from "../src/text.js";
 
 test("front matter: scalars, quotes, lists, block scalars, nested maps", () => {
-  const { data, body } = splitFrontMatter(`﻿---
+  const { data, body } = splitFrontMatter(`\uFEFF---
 license: other
 license_name: "qwen-research" # comment
 license_link: 'https://example.com/it''s'
@@ -110,7 +110,7 @@ test("Modelfile LICENSE instruction", () => {
 });
 
 test("cleanText removes control and direction characters; cleanUrl keeps only http(s)", () => {
-  assert.equal(cleanText("a\u001b[31mred\nnext‮evil"), "a [31mred next evil");
+  assert.equal(cleanText("a\u001b[31mred\nnext\u202Eevil"), "a [31mred next evil");
   assert.equal(cleanText("x".repeat(20), 10), "xxxxxxx...");
   assert.equal(cleanUrl("https://example.com/a"), "https://example.com/a");
   assert.equal(cleanUrl("javascript:alert(1)"), null);

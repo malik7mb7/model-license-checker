@@ -597,7 +597,7 @@ const MIT_BODY = `Permission is hereby granted, free of charge, to any person ob
 
 // Words that take away commercial rights. A licence whose official text allows commercial
 // use must not contain them; if it does, the file is a modified licence and is "unknown".
-const NON_COMMERCIAL = /non[\s-]?commercial|commons clause|right to sell|not\s+(?:be\s+)?(?:used\s+)?for\s+(?:any\s+)?commercial|commercial\s+use\s+is\s+(?:prohibited|not\s+(?:allowed|permitted))|research\s+(?:purposes?\s+)?only|for\s+research\s+purposes|evaluation\s+purposes\s+only|personal\s+use\s+only|no\s+commercial\s+use/i;
+const NON_COMMERCIAL = /non[\s-]?commercial|commons clause|right to sell|not\s+(?:be\s+)?(?:used\s+)?for\s+(?:any\s+)?commercial|commercial\s+use\s+is\s+(?:prohibited|not\s+(?:allowed|permitted))|research\s+(?:purposes?\s+)?only|for\s+research\s+purposes|evaluation\s+purposes\s+only|personal\s+use\s+only|no\s+commercial\s+use|used\s+only\s+by|only\s+for\s+academic|academic\s+(?:use|purposes?)\s+only|for[\s-]profit|requires?\s+a\s+(?:paid|separate|commercial)\s+licen[cs]e/i;
 
 const MAX_TEXT = 512 * 1024;
 
@@ -631,6 +631,13 @@ export function classifyText(text) {
   const own = Object.values(l.facts).flatMap((f) => f.clauses).filter((c) => c.url === l.url);
   if (own.some((c) => !norm.includes(normText(c.quote)))) return { licence: null, ids, problem: `the text differs from the official ${l.name}: a checked clause is missing or changed` };
   if (l.facts.commercial.answer !== "no" && NON_COMMERCIAL.test(norm)) return { licence: null, ids, problem: `the text adds non-commercial or similar wording to ${l.name}` };
+  // Apache: nothing may follow the appendix that ends the official text.
+  if (l.id === "apache-2.0" && /END OF TERMS AND CONDITIONS/.test(norm)) {
+    const tail = norm.slice(norm.lastIndexOf("END OF TERMS AND CONDITIONS"));
+    const end = tail.lastIndexOf("limitations under the License.");
+    const after = end === -1 ? tail.slice("END OF TERMS AND CONDITIONS".length) : tail.slice(end + "limitations under the License.".length);
+    if (end === -1 ? !/^\s*$/.test(after) && !/^\s*APPENDIX/i.test(after) : after.trim() !== "") return { licence: null, ids, problem: "the LICENSE has text beyond the standard Apache License 2.0; read it" };
+  }
   if (l.id === "mit") {
     const body = normText(full.split(/\r?\n/).filter((line) => !/^\s*(?:the\s+)?mit\s+licen[cs]e\s*$/i.test(line) && !/^\s*copyright\b/i.test(line)).join("\n"));
     if (body !== normText(MIT_BODY)) return { licence: null, ids, problem: "the text adds to or changes the standard MIT licence" };
